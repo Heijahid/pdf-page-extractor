@@ -58,7 +58,10 @@ def main(argv=None):
     g.add_argument("--exclude",help="remove these pages, keep the rest, e.g. 2,5-7")
     ap.add_argument("-o","--output",default="extracted.pdf")
     a=ap.parse_args(argv)
-    pages=extract(a.input,a.output,a.pages or a.exclude,exclude=bool(a.exclude))
+    try:
+        pages=extract(a.input,a.output,a.pages or a.exclude,exclude=bool(a.exclude))
+    except MemoryError:
+        sys.exit("Out of memory processing this PDF. Try fewer pages at a time or a machine with more RAM. (No size/page limit is imposed by this tool.)")
     print(f"Wrote {len(pages)} page(s) {pages} -> {a.output}")
 
 if __name__=="__main__": main()

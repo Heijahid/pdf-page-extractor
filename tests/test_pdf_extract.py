@@ -45,3 +45,18 @@ def test_extract_exclude_roundtrip(tmp_path):
     out=tmp_path/"out.pdf"
     assert extract(str(src),str(out),"2,4-5",exclude=True)==[1,3,6]
     assert len(PdfReader(str(out)).pages)==3
+
+
+def test_large_many_pages(tmp_path):
+    """No artificial page limit: 1000-page synthetic PDF, keep + remove."""
+    pypdf=pytest.importorskip("pypdf")
+    from pypdf import PdfWriter, PdfReader
+    src=tmp_path/"big.pdf"; w=PdfWriter()
+    for _ in range(1000): w.add_blank_page(200,200)
+    with open(src,"wb") as f: w.write(f)
+    out=tmp_path/"keep.pdf"
+    assert extract(str(src),str(out),"1-500")==list(range(1,501))
+    assert len(PdfReader(str(out)).pages)==500
+    out2=tmp_path/"remove.pdf"
+    pages=extract(str(src),str(out2),"1-999",exclude=True)
+    assert pages==[1000] and len(PdfReader(str(out2)).pages)==1

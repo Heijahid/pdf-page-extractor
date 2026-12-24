@@ -9,7 +9,9 @@ Open the demo, upload a PDF, choose a mode, type pages, click **Extract & Downlo
 
 - **Keep only these pages** — `1-17` keeps pages 1 to 17; `8,13,9` keeps pages 8, 13 and 9 in exactly that order.
 - **Remove these pages** — `2,5-7` drops pages 2 and 5–7 and keeps everything else in the original order.
-Processing happens entirely in your browser with [pdf-lib](https://pdf-lib.js.org/) — your file is never uploaded anywhere.
+Processing happens entirely in your browser with [pdf-lib](https://pdf-lib.js.org/) — your file is **never uploaded anywhere** and never leaves your device.
+
+**No artificial limit:** this tool imposes no MB or page limit. A 500-page or 200 MB PDF is accepted; the only real limit is your device's memory and patience. Pages are copied in small batches with progress shown, and if the device runs out of memory you get a clear message (try fewer pages at a time, close other tabs, or use the CLI below).
 
 Page spec (1-based):
 - `3` — single page
@@ -38,6 +40,6 @@ pytest
 
 ## Limitations
 - Encrypted/password-protected PDFs must be unlocked first.
-- Very large PDFs are limited by browser memory in the web version; use the CLI for those.
+- No MB/page limit is imposed by the tool itself. Very large PDFs are bounded only by device memory (browser) or RAM (CLI); if memory runs out, the tool says so clearly instead of failing silently.
 
 MIT License.
