@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Extract selected pages from a PDF into a new PDF.
 
-Page spec examples: 1,3,5-8   (1-based, inclusive ranges, order preserved,
-duplicates allowed). Also supports open ranges: 5-  and  -3.
+Two modes:
+  Keep   --pages 1-17      keep only pages 1 to 17
+         --pages 8,13,9    keep pages 8, 13, 9 in exactly that order
+  Remove --exclude 2,5-7   drop those pages, keep the rest in original order
+
+Page spec: 1-based, inclusive ranges, order preserved, duplicates allowed
+in keep mode. Open ranges supported: 5-  and  -3.
 """
 import argparse, sys
 
@@ -24,13 +29,22 @@ def parse_pages(spec, total):
     if bad: raise ValueError(f"Page(s) out of range 1-{total}: {bad}")
     return pages
 
-def extract(input_path, output_path, spec):
+def resolve_pages(spec, total, exclude=False):
+    """Return final 1-based page list. Keep: spec order. Remove: all except spec, original order."""
+    chosen=parse_pages(spec,total)
+    if not exclude: return chosen
+    drop=set(chosen)
+    pages=[p for p in range(1,total+1) if p not in drop]
+    if not pages: raise ValueError("Removing those pages leaves an empty PDF")
+    return pages
+
+def extract(input_path, output_path, spec, exclude=False):
     try:
         from pypdf import PdfReader, PdfWriter
     except ImportError:
         sys.exit("Install dependency first: pip install pypdf")
     reader=PdfReader(input_path)
-    pages=parse_pages(spec,len(reader.pages))
+    pages=resolve_pages(spec,len(reader.pages),exclude=exclude)
     writer=PdfWriter()
     for p in pages: writer.add_page(reader.pages[p-1])
     with open(output_path,"wb") as f: writer.write(f)
@@ -38,10 +52,13 @@ def extract(input_path, output_path, spec):
 
 def main(argv=None):
     ap=argparse.ArgumentParser(description="Extract pages from a PDF")
-    ap.add_argument("input"); ap.add_argument("-p","--pages",required=True,help="e.g. 1,3,5-8")
+    ap.add_argument("input")
+    g=ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("-p","--pages",help="keep only these pages, e.g. 1-17 or 8,13,9")
+    g.add_argument("--exclude",help="remove these pages, keep the rest, e.g. 2,5-7")
     ap.add_argument("-o","--output",default="extracted.pdf")
     a=ap.parse_args(argv)
-    pages=extract(a.input,a.output,a.pages)
+    pages=extract(a.input,a.output,a.pages or a.exclude,exclude=bool(a.exclude))
     print(f"Wrote {len(pages)} page(s) {pages} -> {a.output}")
 
 if __name__=="__main__": main()

@@ -1,11 +1,14 @@
 # PDF Page Extractor
 
-Give it a PDF and the pages you want — it gives you a new PDF with only those pages.
+Give it a PDF and tell it which pages to **keep** or which pages to **remove** — it gives you a new PDF.
 
 **Live demo:** https://heijahid.github.io/pdf-page-extractor/
 
 ## Browser tool (no install, private)
-Open the demo, upload a PDF, type pages like `1,3,5-8`, click **Extract & Download**.
+Open the demo, upload a PDF, choose a mode, type pages, click **Extract & Download**.
+
+- **Keep only these pages** — `1-17` keeps pages 1 to 17; `8,13,9` keeps pages 8, 13 and 9 in exactly that order.
+- **Remove these pages** — `2,5-7` drops pages 2 and 5–7 and keeps everything else in the original order.
 Processing happens entirely in your browser with [pdf-lib](https://pdf-lib.js.org/) — your file is never uploaded anywhere.
 
 Page spec (1-based):
@@ -19,7 +22,12 @@ Page spec (1-based):
 ## Python CLI
 ```bash
 pip install pypdf
-python pdf_extract.py input.pdf -p 1,3,5-8 -o extracted.pdf
+# Keep only pages 1-17
+python pdf_extract.py input.pdf -p 1-17 -o extracted.pdf
+# Keep pages 8, 13, 9 in that order
+python pdf_extract.py input.pdf -p 8,13,9 -o extracted.pdf
+# Remove pages 2 and 5-7, keep the rest
+python pdf_extract.py input.pdf --exclude 2,5-7 -o extracted.pdf
 ```
 
 ## Tests
