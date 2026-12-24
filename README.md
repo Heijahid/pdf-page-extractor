@@ -1,45 +1,50 @@
-# PDF Page Extractor
+# PDF Toolkit
 
-Give it a PDF and tell it which pages to **keep** or which pages to **remove** — it gives you a new PDF.
+A free, private, **no-limit** PDF toolkit that runs entirely in your browser — files are never uploaded and never leave your device. (Repository name kept as `pdf-page-extractor`; it grew into a toolkit.)
 
 **Live demo:** https://heijahid.github.io/pdf-page-extractor/
 
-## Browser tool (no install, private)
-Open the demo, upload a PDF, choose a mode, type pages, click **Extract & Download**.
+## Tools (browser, no install)
+1. **Extract / Delete / Reorder pages** — keep only `1-17`, keep `8,13,9` in exactly that order (reorder), or remove `2,5-7` and keep the rest.
+2. **Merge PDFs** — combine multiple PDFs in the order selected.
+3. **Split PDF** — every page as its own PDF, or by ranges (`1-3; 4-6; 7-`), downloaded as a zip.
+4. **Rotate pages** — 90°/180°/270°, all pages or selected pages.
+5. **Images → PDF** — JPG/PNG images, one page each.
+6. **PDF pages → Images** — render pages to PNGs (zip), adjustable quality.
+7. **Crop pages** — cut margins (points) from all or selected pages.
+8. **Add page numbers** — start number and position.
+9. **Watermark** — diagonal text with adjustable opacity.
+10. **Compress PDF** — re-renders pages as JPEGs at a chosen quality. Best for scanned/photo PDFs; text becomes image-only, so keep the original.
+11. **Extract text (PDF → text)** — downloads a `.txt` with page markers, plus an on-page preview.
+12. **Edit metadata** — title, author, subject, keywords (prefilled from the file).
+13. **Flatten form fields** — makes fillable fields permanent (only if the PDF has form fields).
 
-- **Keep only these pages** — `1-17` keeps pages 1 to 17; `8,13,9` keeps pages 8, 13 and 9 in exactly that order.
-- **Remove these pages** — `2,5-7` drops pages 2 and 5–7 and keeps everything else in the original order.
-Processing happens entirely in your browser with [pdf-lib](https://pdf-lib.js.org/) — your file is **never uploaded anywhere** and never leaves your device.
+Built with [pdf-lib](https://pdf-lib.js.org/), [pdf.js](https://mozilla.github.io/pdf.js/) and JSZip via CDN.
 
-**No artificial limit:** this tool imposes no MB or page limit. A 500-page or 200 MB PDF is accepted; the only real limit is your device's memory and patience. Pages are copied in small batches with progress shown, and if the device runs out of memory you get a clear message (try fewer pages at a time, close other tabs, or use the CLI below).
+**No artificial limit:** no MB or page cap anywhere. A 500-page or 200 MB PDF is accepted; the only real limit is your device's memory. Pages are processed in batches with progress, and memory failures produce a clear message instead of a silent crash.
 
-Page spec (1-based):
-- `3` — single page
-- `1,3,7` — several pages
-- `5-8` — inclusive range
-- `1,3,5-8` — mixed
-- `-3` / `9-` — open ranges (from start / to end)
-- Order is preserved and duplicates are allowed (`3,1,3` works).
+Page spec (1-based): `3` · `1,3,7` · `5-8` · `1,3,5-8` · `-3` / `9-` (open ranges). Order preserved, duplicates allowed in keep mode.
 
-## Python CLI
+## Honest limitations
+- **Password protect / unlock:** not included — pdf-lib/pdf.js cannot encrypt a PDF or remove a password. Unlock protected PDFs with their password in a desktop reader first.
+- **PDF → Word/Excel/PowerPoint:** not included and not faked; real conversion needs layout analysis/OCR. Use Extract text for the text content.
+- **OCR** for scanned PDFs is not included; Extract text needs an existing text layer.
+- **Compress** turns text into images (not selectable/searchable).
+- Encrypted PDFs must be unlocked before other tools can read them.
+
+## Python core / CLI
 ```bash
-pip install pypdf
-# Keep only pages 1-17
-python pdf_extract.py input.pdf -p 1-17 -o extracted.pdf
-# Keep pages 8, 13, 9 in that order
-python pdf_extract.py input.pdf -p 8,13,9 -o extracted.pdf
-# Remove pages 2 and 5-7, keep the rest
-python pdf_extract.py input.pdf --exclude 2,5-7 -o extracted.pdf
+pip install pypdf Pillow
+python pdf_extract.py input.pdf -p 1-17 -o extracted.pdf   # keep
+python pdf_extract.py input.pdf -p 8,13,9 -o extracted.pdf # keep/reorder
+python pdf_extract.py input.pdf --exclude 2,5-7 -o out.pdf # delete
 ```
+Importable core functions: `parse_pages`, `parse_ranges`, `resolve_pages`, `extract`, `reorder`, `merge`, `split`, `rotate`, `crop`, `extract_text`, `set_metadata`, `images_to_pdf`.
 
 ## Tests
 ```bash
-pip install pytest pypdf
+pip install pytest pypdf Pillow
 pytest
 ```
-
-## Limitations
-- Encrypted/password-protected PDFs must be unlocked first.
-- No MB/page limit is imposed by the tool itself. Very large PDFs are bounded only by device memory (browser) or RAM (CLI); if memory runs out, the tool says so clearly instead of failing silently.
 
 MIT License.

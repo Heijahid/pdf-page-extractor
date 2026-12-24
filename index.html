@@ -1,22 +1,149 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PDF Page Extractor</title>
+<title>PDF Toolkit — extract, merge, split, rotate, convert</title>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;background:#0f1b2d;color:#f5efe0}h1{color:#ff8c42}.card{background:#16283f;padding:24px;border-radius:12px}input{width:100%;padding:10px;margin:8px 0 16px;border-radius:8px;border:1px solid #355;box-sizing:border-box}button{background:#ff8c42;border:0;padding:12px 20px;border-radius:8px;font-weight:700;cursor:pointer}#msg{margin-top:14px;color:#7ee0e8}</style></head>
-<body><h1>📄 PDF Page Extractor</h1><p>Upload a PDF, then either <b>keep</b> only the pages you list (<code>1-17</code> or <code>8,13,9</code>) or <b>remove</b> the pages you list (<code>2,5-7</code>) and keep the rest. Everything runs in your browser; your file is never uploaded and never leaves your device. <b>No size or page limit</b> is imposed by this tool — the only limit is your device's memory, so very large PDFs may take a while.</p>
-<div class="card"><label>PDF file<input type="file" id="file" accept="application/pdf"></label>
-<div id="info"></div>
-<div style="margin:8px 0 4px"><label style="margin-right:18px"><input type="radio" name="mode" value="keep" checked style="width:auto"> Keep only these pages</label><label><input type="radio" name="mode" value="remove" style="width:auto"> Remove these pages</label></div>
-<div id="hint" style="color:#9fb6cc;font-size:14px">Keep: 1-17 keeps pages 1 to 17 · 8,13,9 keeps them in that order</div>
-<label>Pages (1-based, ranges allowed)<input id="pages" placeholder="1-17  or  8,13,9"></label>
-<label>Output filename<input id="out" value="extracted.pdf"></label>
-<button id="go">Extract &amp; Download</button><div id="msg"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;background:#0f1b2d;color:#f5efe0}h1{color:#ff8c42}h2{color:#7ee0e8;margin-top:0}.card{background:#16283f;padding:22px;border-radius:12px;margin:18px 0}input,select{width:100%;padding:10px;margin:8px 0 14px;border-radius:8px;border:1px solid #355;box-sizing:border-box}input[type=radio]{width:auto}button{background:#ff8c42;border:0;padding:12px 20px;border-radius:8px;font-weight:700;cursor:pointer}.msg{margin-top:12px;color:#7ee0e8;white-space:pre-wrap}code{color:#ffd9a8}small{color:#9fb6cc}</style></head>
+<body><h1>📄 PDF Toolkit</h1>
+<p>Extract / delete / reorder pages, merge, split, rotate, crop, page numbers, watermark, compress, images → PDF, PDF pages → images, extract text, edit metadata and flatten forms. Everything runs <b>in your browser</b> (pdf-lib + pdf.js) — files are <b>never uploaded</b> and never leave your device. <b>No size or page limit</b> is imposed; the only limit is your device's memory.</p>
+<p><small>Page spec (1-based): <code>1-17</code>, <code>8,13,9</code> (order kept — use this to reorder), <code>-3</code>, <code>9-</code>.</small></p>
+
+<div class="card"><h2>1 · Extract / Delete / Reorder pages</h2>
+<label>PDF file<input type="file" id="exFile" accept="application/pdf"></label><div id="exInfo"></div>
+<label style="margin-right:18px"><input type="radio" name="mode" value="keep" checked> Keep only these pages (also reorders)</label>
+<label><input type="radio" name="mode" value="remove"> Remove these pages</label>
+<label>Pages<input id="exPages" placeholder="1-17  or  8,13,9"></label>
+<button id="exGo">Download PDF</button><div class="msg" id="exMsg"></div></div>
+
+<div class="card"><h2>2 · Merge PDFs</h2>
+<label>PDF files (merged in the order selected)<input type="file" id="mgFiles" accept="application/pdf" multiple></label><div id="mgInfo"></div>
+<button id="mgGo">Merge &amp; Download</button><div class="msg" id="mgMsg"></div></div>
+
+<div class="card"><h2>3 · Split PDF</h2>
+<label>PDF file<input type="file" id="spFile" accept="application/pdf"></label><div id="spInfo"></div>
+<label style="margin-right:18px"><input type="radio" name="spMode" value="each" checked> Every page as its own PDF (zip)</label>
+<label><input type="radio" name="spMode" value="ranges"> By ranges (zip)</label>
+<label>Ranges, separated by ; — e.g. 1-3; 4-6; 7-<input id="spRanges" placeholder="1-3; 4-6; 7-"></label>
+<button id="spGo">Split &amp; Download zip</button><div class="msg" id="spMsg"></div></div>
+
+<div class="card"><h2>4 · Rotate pages</h2>
+<label>PDF file<input type="file" id="roFile" accept="application/pdf"></label><div id="roInfo"></div>
+<label>Pages (blank = all)<input id="roPages" placeholder="all, or 1,3-5"></label>
+<label>Rotate by<select id="roAngle"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">270° clockwise (90° counter-clockwise)</option></select></label>
+<button id="roGo">Rotate &amp; Download</button><div class="msg" id="roMsg"></div></div>
+
+<div class="card"><h2>5 · Images → PDF</h2>
+<label>Images (JPG/PNG, one page each, in selected order)<input type="file" id="imFiles" accept="image/jpeg,image/png" multiple></label><div id="imInfo"></div>
+<button id="imGo">Make PDF &amp; Download</button><div class="msg" id="imMsg"></div></div>
+
+<div class="card"><h2>6 · PDF pages → Images (zip)</h2>
+<label>PDF file<input type="file" id="piFile" accept="application/pdf"></label><div id="piInfo"></div>
+<label>Pages (blank = all)<input id="piPages" placeholder="all, or 1-5"></label>
+<label>Quality / scale<select id="piScale"><option value="1.5">Normal (1.5×)</option><option value="2" selected>High (2×)</option><option value="3">Very high (3×)</option></select></label>
+<button id="piGo">Render PNGs &amp; Download zip</button><div class="msg" id="piMsg"></div></div>
+
+<div class="card"><h2>7 · Crop pages</h2>
+<label>PDF file<input type="file" id="crFile" accept="application/pdf"></label><div id="crInfo"></div>
+<label>Pages (blank = all)<input id="crPages" placeholder="all, or 1-5"></label>
+<label>Margins to cut (points, 72 = 1 inch) — left, right, top, bottom<input id="crMargins" value="36,36,36,36"></label>
+<button id="crGo">Crop &amp; Download</button><div class="msg" id="crMsg"></div></div>
+
+<div class="card"><h2>8 · Add page numbers</h2>
+<label>PDF file<input type="file" id="pnFile" accept="application/pdf"></label><div id="pnInfo"></div>
+<label>Start number<input id="pnStart" type="number" value="1"></label>
+<label>Position<select id="pnPos"><option value="bottom-center">Bottom center</option><option value="bottom-right">Bottom right</option><option value="top-center">Top center</option><option value="top-right">Top right</option></select></label>
+<button id="pnGo">Add numbers &amp; Download</button><div class="msg" id="pnMsg"></div></div>
+
+<div class="card"><h2>9 · Watermark</h2>
+<label>PDF file<input type="file" id="wmFile" accept="application/pdf"></label><div id="wmInfo"></div>
+<label>Watermark text<input id="wmText" value="DRAFT"></label>
+<label>Opacity (0.05–0.6)<input id="wmOpacity" type="number" step="0.05" min="0.05" max="0.6" value="0.2"></label>
+<button id="wmGo">Add watermark &amp; Download</button><div class="msg" id="wmMsg"></div></div>
+
+<div class="card"><h2>10 · Compress PDF</h2>
+<p><small>Re-renders each page as a JPEG image. Great for scanned/photo PDFs; text becomes an image (not selectable/searchable) and quality drops — keep the original.</small></p>
+<label>PDF file<input type="file" id="cpFile" accept="application/pdf"></label><div id="cpInfo"></div>
+<label>Level<select id="cpLevel"><option value="1.2,0.65">Strong (smaller, lower quality)</option><option value="1.6,0.8" selected>Balanced</option><option value="2,0.9">Light (larger, better quality)</option></select></label>
+<button id="cpGo">Compress &amp; Download</button><div class="msg" id="cpMsg"></div></div>
+
+<div class="card"><h2>11 · Extract text (PDF → text)</h2>
+<label>PDF file<input type="file" id="txFile" accept="application/pdf"></label><div id="txInfo"></div>
+<button id="txGo">Extract text &amp; Download .txt</button><div class="msg" id="txMsg"></div>
+<textarea id="txOut" rows="8" style="width:100%;margin-top:10px" placeholder="Extracted text preview appears here (scanned/image PDFs have no text layer — OCR is not included)"></textarea></div>
+
+<div class="card"><h2>12 · Edit metadata</h2>
+<label>PDF file<input type="file" id="mdFile" accept="application/pdf"></label><div id="mdInfo"></div>
+<label>Title<input id="mdTitle"></label><label>Author<input id="mdAuthor"></label>
+<label>Subject<input id="mdSubject"></label><label>Keywords (comma separated)<input id="mdKeywords"></label>
+<button id="mdGo">Save metadata &amp; Download</button><div class="msg" id="mdMsg"></div></div>
+
+<div class="card"><h2>13 · Flatten form fields</h2>
+<p><small>Makes fillable form fields permanent/uneditable. Only works if the PDF actually has form fields.</small></p>
+<label>PDF file<input type="file" id="flFile" accept="application/pdf"></label><div id="flInfo"></div>
+<button id="flGo">Flatten &amp; Download</button><div class="msg" id="flMsg"></div></div>
+
+<div class="card"><h2>Not included — honestly</h2>
+<p><small><b>Password protect / unlock:</b> the client-side libraries used here (pdf-lib, pdf.js) cannot encrypt a PDF or remove a password, so this tool does not pretend to. Unlock protected PDFs with their password in a desktop reader first.<br>
+<b>PDF → Word/Excel/PowerPoint:</b> real conversion needs layout analysis/OCR servers; not faked here. Use Extract text above for the text content.<br>
+<b>OCR</b> for scanned PDFs is also not included.</small></p></div>
+
 <script>
-let bytes=null,total=0;
 const $=id=>document.getElementById(id);
-function parsePages(spec,total){const pages=[];for(let part of spec.replace(/\s/g,'').split(',')){if(!part)continue;if(part.includes('-')){let[a,b]=part.split('-');let s=a?+a:1,e=b?+b:total;if(s>e)throw Error('Invalid range '+part);for(let i=s;i<=e;i++)pages.push(i);}else pages.push(+part);}if(!pages.length)throw Error('No pages specified');let bad=pages.filter(p=>!Number.isInteger(p)||p<1||p>total);if(bad.length)throw Error('Page(s) out of range 1-'+total+': '+bad.join(','));return pages;}
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+function parsePages(spec,total){const pages=[];for(let part of String(spec).replace(/\s/g,'').split(',')){if(!part)continue;if(part.includes('-')){let[a,b]=part.split('-');let s=a?+a:1,e=b?+b:total;if(!Number.isInteger(s)||!Number.isInteger(e)||s>e)throw Error('Invalid range '+part);for(let i=s;i<=e;i++)pages.push(i);}else pages.push(+part);}if(!pages.length)throw Error('No pages specified');let bad=pages.filter(p=>!Number.isInteger(p)||p<1||p>total);if(bad.length)throw Error('Page(s) out of range 1-'+total+': '+bad.join(','));return pages;}
 function resolvePages(spec,total,mode){const chosen=parsePages(spec,total);if(mode!=='remove')return chosen;const drop=new Set(chosen);const pages=[];for(let i=1;i<=total;i++)if(!drop.has(i))pages.push(i);if(!pages.length)throw Error('Removing those pages leaves an empty PDF');return pages;}
-document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{const m=document.querySelector('input[name=mode]:checked').value;$('hint').textContent=m==='keep'?'Keep: 1-17 keeps pages 1 to 17 · 8,13,9 keeps them in that order':'Remove: 2,5-7 drops those pages, keeps the rest in original order';$('pages').placeholder=m==='keep'?'1-17  or  8,13,9':'2,5-7';});
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;bytes=await f.arrayBuffer();try{const doc=await PDFLib.PDFDocument.load(bytes);total=doc.getPageCount();$('info').textContent=f.name+' — '+total+' pages, '+(f.size/1048576).toFixed(1)+' MB (no limit; processed on your device)';$('out').value=f.name.replace(/\.pdf$/i,'')+'-extracted.pdf';}catch(err){$('msg').textContent='Could not read PDF: '+friendly(err);}};
-function friendly(err){const m=(err&&err.message)||String(err);if(/memory|allocation|out of|RangeError|invalid array length/i.test(m)||err instanceof RangeError)return 'Your device ran out of memory processing this PDF. Nothing was uploaded. Try fewer pages at a time, close other tabs, or use the Python CLI in the repo for very large files.';return m;}
-$('go').onclick=async()=>{try{if(!bytes)throw Error('Choose a PDF first');const mode=document.querySelector('input[name=mode]:checked').value;const pages=resolvePages($('pages').value,total,mode);$('msg').textContent='Working on '+pages.length+' page(s) on your device…';await new Promise(r=>setTimeout(r,30));const src=await PDFLib.PDFDocument.load(bytes);const out=await PDFLib.PDFDocument.create();for(let i=0;i<pages.length;i+=25){const chunk=pages.slice(i,i+25);const copied=await out.copyPages(src,chunk.map(p=>p-1));copied.forEach(p=>out.addPage(p));if(pages.length>25)$('msg').textContent='Working… '+Math.min(i+25,pages.length)+' / '+pages.length+' pages';await new Promise(r=>setTimeout(r,0));}const data=await out.save();const url=URL.createObjectURL(new Blob([data],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=$('out').value||'extracted.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);$('msg').textContent='Done ('+mode+') — '+pages.length+' page(s) downloaded.';}catch(err){$('msg').textContent=friendly(err);}};
+function parseRanges(spec,total){const groups=String(spec).split(';').map(s=>s.trim()).filter(Boolean);if(!groups.length)throw Error('Give at least one range, e.g. 1-3; 4-');return groups.map(g=>parsePages(g,total));}
+function friendly(err){const m=(err&&err.message)||String(err);if(/memory|allocation|out of|RangeError|invalid array length/i.test(m)||err instanceof RangeError)return 'Your device ran out of memory. Nothing was uploaded. Try fewer pages/files at a time, close other tabs, or use the Python CLI in the repo.';return m;}
+function download(data,name,type){const url=URL.createObjectURL(new Blob([data],{type:type||'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
+const base=n=>n.replace(/\.pdf$/i,'');
+async function loadPdf(file){const bytes=await file.arrayBuffer();const doc=await PDFLib.PDFDocument.load(bytes);return{bytes,doc,total:doc.getPageCount()};}
+async function copyInto(out,src,pages,msgEl){for(let i=0;i<pages.length;i+=25){const chunk=pages.slice(i,i+25);const copied=await out.copyPages(src,chunk.map(p=>p-1));copied.forEach(p=>out.addPage(p));if(msgEl&&pages.length>25)msgEl.textContent='Working… '+Math.min(i+25,pages.length)+' / '+pages.length+' pages';await new Promise(r=>setTimeout(r,0));}}
+function wireInfo(inputId,infoId,store){$(inputId).onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await loadPdf(f);store.file=f;store.bytes=r.bytes;store.total=r.total;$(infoId).textContent=f.name+' — '+r.total+' pages, '+(f.size/1048576).toFixed(1)+' MB (no limit; on your device)';}catch(err){$(infoId).textContent='Could not read PDF: '+friendly(err);}};}
+
+// 1 Extract/delete/reorder
+const ex={};wireInfo('exFile','exInfo',ex);
+$('exGo').onclick=async()=>{try{if(!ex.bytes)throw Error('Choose a PDF first');const mode=document.querySelector('input[name=mode]:checked').value;const pages=resolvePages($('exPages').value,ex.total,mode);$('exMsg').textContent='Working…';const src=await PDFLib.PDFDocument.load(ex.bytes);const out=await PDFLib.PDFDocument.create();await copyInto(out,src,pages,$('exMsg'));download(await out.save(),base(ex.file.name)+'-extracted.pdf');$('exMsg').textContent='Done — '+pages.length+' page(s) downloaded.';}catch(e){$('exMsg').textContent=friendly(e);}};
+
+// 2 Merge
+$('mgFiles').onchange=e=>{$('mgInfo').textContent=[...e.target.files].map(f=>f.name).join('  +  ')||'';};
+$('mgGo').onclick=async()=>{try{const files=[...$('mgFiles').files];if(files.length<2)throw Error('Choose at least 2 PDFs to merge');const out=await PDFLib.PDFDocument.create();let n=0;for(const f of files){$('mgMsg').textContent='Merging '+f.name+'…';const{doc,total}=await loadPdf(f);await copyInto(out,doc,Array.from({length:total},(_,i)=>i+1),$('mgMsg'));n+=total;}download(await out.save(),'merged.pdf');$('mgMsg').textContent='Done — '+files.length+' files, '+n+' pages merged.';}catch(e){$('mgMsg').textContent=friendly(e);}};
+
+// 3 Split
+const sp={};wireInfo('spFile','spInfo',sp);
+$('spGo').onclick=async()=>{try{if(!sp.bytes)throw Error('Choose a PDF first');const mode=document.querySelector('input[name=spMode]:checked').value;const groups=mode==='each'?Array.from({length:sp.total},(_,i)=>[i+1]):parseRanges($('spRanges').value,sp.total);const src=await PDFLib.PDFDocument.load(sp.bytes);const zip=new JSZip();for(let g=0;g<groups.length;g++){$('spMsg').textContent='Splitting part '+(g+1)+' / '+groups.length+'…';const out=await PDFLib.PDFDocument.create();await copyInto(out,src,groups[g],null);const label=groups[g].length===1?('page-'+groups[g][0]):('pages-'+groups[g][0]+'-'+groups[g][groups[g].length-1]);zip.file(base(sp.file.name)+'-'+label+'.pdf',await out.save());await new Promise(r=>setTimeout(r,0));}download(await zip.generateAsync({type:'blob'}),base(sp.file.name)+'-split.zip','application/zip');$('spMsg').textContent='Done — '+groups.length+' PDF(s) in the zip.';}catch(e){$('spMsg').textContent=friendly(e);}};
+
+// 4 Rotate
+const ro={};wireInfo('roFile','roInfo',ro);
+$('roGo').onclick=async()=>{try{if(!ro.bytes)throw Error('Choose a PDF first');const spec=$('roPages').value.trim();const pages=spec?parsePages(spec,ro.total):Array.from({length:ro.total},(_,i)=>i+1);const angle=+$('roAngle').value;const doc=await PDFLib.PDFDocument.load(ro.bytes);pages.forEach(p=>{const page=doc.getPage(p-1);page.setRotation(PDFLib.degrees(((page.getRotation().angle+angle)%360+360)%360));});download(await doc.save(),base(ro.file.name)+'-rotated.pdf');$('roMsg').textContent='Done — '+pages.length+' page(s) rotated '+angle+'°.';}catch(e){$('roMsg').textContent=friendly(e);}};
+
+// 5 Images to PDF
+$('imFiles').onchange=e=>{$('imInfo').textContent=e.target.files.length+' image(s) selected';};
+$('imGo').onclick=async()=>{try{const files=[...$('imFiles').files];if(!files.length)throw Error('Choose at least one JPG/PNG image');const out=await PDFLib.PDFDocument.create();for(const f of files){$('imMsg').textContent='Adding '+f.name+'…';const bytes=await f.arrayBuffer();const img=/png$/i.test(f.type)||/\.png$/i.test(f.name)?await out.embedPng(bytes):await out.embedJpg(bytes);const page=out.addPage([img.width,img.height]);page.drawImage(img,{x:0,y:0,width:img.width,height:img.height});}download(await out.save(),'images.pdf');$('imMsg').textContent='Done — '+files.length+' page(s).';}catch(e){$('imMsg').textContent=friendly(e);}};
+
+// 6 PDF to images
+const pi={};wireInfo('piFile','piInfo',pi);
+$('piGo').onclick=async()=>{try{if(!pi.bytes)throw Error('Choose a PDF first');if(!window.pdfjsLib)throw Error('pdf.js failed to load — check your connection and reload');const spec=$('piPages').value.trim();const pages=spec?parsePages(spec,pi.total):Array.from({length:pi.total},(_,i)=>i+1);const scale=+$('piScale').value;const pdf=await pdfjsLib.getDocument({data:pi.bytes.slice(0)}).promise;const zip=new JSZip();for(let i=0;i<pages.length;i++){$('piMsg').textContent='Rendering page '+pages[i]+' ('+(i+1)+' / '+pages.length+')…';const page=await pdf.getPage(pages[i]);const vp=page.getViewport({scale});const canvas=document.createElement('canvas');canvas.width=vp.width;canvas.height=vp.height;await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));zip.file(base(pi.file.name)+'-page-'+pages[i]+'.png',blob);}download(await zip.generateAsync({type:'blob'}),base(pi.file.name)+'-images.zip','application/zip');$('piMsg').textContent='Done — '+pages.length+' PNG(s) in the zip.';}catch(e){$('piMsg').textContent=friendly(e);}};
+
+// 7 Crop
+const cr={};wireInfo('crFile','crInfo',cr);
+$('crGo').onclick=async()=>{try{if(!cr.bytes)throw Error('Choose a PDF first');const m=$('crMargins').value.split(',').map(Number);if(m.length!==4||m.some(v=>!Number.isFinite(v)||v<0))throw Error('Margins must be 4 numbers: left,right,top,bottom');const spec=$('crPages').value.trim();const pages=spec?parsePages(spec,cr.total):Array.from({length:cr.total},(_,i)=>i+1);const doc=await PDFLib.PDFDocument.load(cr.bytes);pages.forEach(p=>{const page=doc.getPage(p-1);const{w,h}={w:page.getWidth(),h:page.getHeight()};if(m[0]+m[1]>=w||m[2]+m[3]>=h)throw Error('Margins too large for page '+p);page.setCropBox(m[0],m[3],w-m[0]-m[1],h-m[2]-m[3]);page.setMediaBox(m[0],m[3],w-m[0]-m[1],h-m[2]-m[3]);});download(await doc.save(),base(cr.file.name)+'-cropped.pdf');$('crMsg').textContent='Done — '+pages.length+' page(s) cropped.';}catch(e){$('crMsg').textContent=friendly(e);}};
+// 8 Page numbers
+const pn={};wireInfo('pnFile','pnInfo',pn);
+$('pnGo').onclick=async()=>{try{if(!pn.bytes)throw Error('Choose a PDF first');const doc=await PDFLib.PDFDocument.load(pn.bytes);const font=await doc.embedFont(PDFLib.StandardFonts.Helvetica);const start=parseInt($('pnStart').value)||1,pos=$('pnPos').value;doc.getPages().forEach((page,i)=>{const label=String(start+i),size=11,tw=font.widthOfTextAtSize(label,size);const x=pos.endsWith('right')?page.getWidth()-tw-28:(page.getWidth()-tw)/2;const y=pos.startsWith('top')?page.getHeight()-24:18;page.drawText(label,{x,y,size,font,color:PDFLib.rgb(0.25,0.25,0.25)});});download(await doc.save(),base(pn.file.name)+'-numbered.pdf');$('pnMsg').textContent='Done — numbers added to '+pn.total+' page(s).';}catch(e){$('pnMsg').textContent=friendly(e);}};
+// 9 Watermark
+const wm={};wireInfo('wmFile','wmInfo',wm);
+$('wmGo').onclick=async()=>{try{if(!wm.bytes)throw Error('Choose a PDF first');const text=$('wmText').value.trim();if(!text)throw Error('Type watermark text');const opacity=Math.min(0.6,Math.max(0.05,parseFloat($('wmOpacity').value)||0.2));const doc=await PDFLib.PDFDocument.load(wm.bytes);const font=await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);doc.getPages().forEach(page=>{const size=Math.min(page.getWidth(),page.getHeight())/6;const tw=font.widthOfTextAtSize(text,size);page.drawText(text,{x:(page.getWidth()-tw*Math.cos(Math.PI/4))/2,y:(page.getHeight()-tw*Math.sin(Math.PI/4))/2,size,font,color:PDFLib.rgb(0.6,0.6,0.6),opacity,rotate:PDFLib.degrees(45)});});download(await doc.save(),base(wm.file.name)+'-watermarked.pdf');$('wmMsg').textContent='Done — watermark on '+wm.total+' page(s).';}catch(e){$('wmMsg').textContent=friendly(e);}};
+// 10 Compress (re-render as JPEG)
+const cp={};wireInfo('cpFile','cpInfo',cp);
+$('cpGo').onclick=async()=>{try{if(!cp.bytes)throw Error('Choose a PDF first');if(!window.pdfjsLib)throw Error('pdf.js failed to load — reload');const[scale,quality]=$('cpLevel').value.split(',').map(Number);const pdf=await pdfjsLib.getDocument({data:cp.bytes.slice(0)}).promise;const out=await PDFLib.PDFDocument.create();for(let i=1;i<=cp.total;i++){$('cpMsg').textContent='Compressing page '+i+' / '+cp.total+'…';const page=await pdf.getPage(i);const vp1=page.getViewport({scale:1});const vp=page.getViewport({scale});const canvas=document.createElement('canvas');canvas.width=vp.width;canvas.height=vp.height;await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',quality));const img=await out.embedJpg(await blob.arrayBuffer());const p=out.addPage([vp1.width,vp1.height]);p.drawImage(img,{x:0,y:0,width:vp1.width,height:vp1.height});}const data=await out.save();download(data,base(cp.file.name)+'-compressed.pdf');$('cpMsg').textContent='Done — '+(cp.file.size/1048576).toFixed(2)+' MB → '+(data.length/1048576).toFixed(2)+' MB. Text is now image-only.';}catch(e){$('cpMsg').textContent=friendly(e);}};
+// 11 Text extract
+const tx={};wireInfo('txFile','txInfo',tx);
+$('txGo').onclick=async()=>{try{if(!tx.bytes)throw Error('Choose a PDF first');if(!window.pdfjsLib)throw Error('pdf.js failed to load — reload');const pdf=await pdfjsLib.getDocument({data:tx.bytes.slice(0)}).promise;let all='';for(let i=1;i<=tx.total;i++){$('txMsg').textContent='Reading page '+i+' / '+tx.total+'…';const page=await pdf.getPage(i);const tc=await page.getTextContent();let line='',lastY=null;tc.items.forEach(it=>{if(lastY!==null&&Math.abs(it.transform[5]-lastY)>2){line+='\n';}line+=it.str+' ';lastY=it.transform[5];});all+='\n--- Page '+i+' ---\n'+line.trim()+'\n';}$('txOut').value=all.trim();download(new Blob([all],{type:'text/plain'}),base(tx.file.name)+'.txt','text/plain');$('txMsg').textContent=all.replace(/--- Page \d+ ---/g,'').trim()?'Done — text downloaded.':'No text layer found (scanned/image PDF; OCR not included).';}catch(e){$('txMsg').textContent=friendly(e);}};
+// 12 Metadata
+const md={};wireInfo('mdFile','mdInfo',md);
+$('mdFile').addEventListener('change',async()=>{if(!md.bytes)return;try{const doc=await PDFLib.PDFDocument.load(md.bytes);$('mdTitle').value=doc.getTitle()||'';$('mdAuthor').value=doc.getAuthor()||'';$('mdSubject').value=doc.getSubject()||'';$('mdKeywords').value=doc.getKeywords()||'';}catch(e){}});
+$('mdGo').onclick=async()=>{try{if(!md.bytes)throw Error('Choose a PDF first');const doc=await PDFLib.PDFDocument.load(md.bytes);doc.setTitle($('mdTitle').value);doc.setAuthor($('mdAuthor').value);doc.setSubject($('mdSubject').value);doc.setKeywords($('mdKeywords').value.split(',').map(s=>s.trim()).filter(Boolean));doc.setModificationDate(new Date());download(await doc.save(),base(md.file.name)+'-metadata.pdf');$('mdMsg').textContent='Done — metadata saved.';}catch(e){$('mdMsg').textContent=friendly(e);}};
+// 13 Flatten
+const fl={};wireInfo('flFile','flInfo',fl);
+$('flGo').onclick=async()=>{try{if(!fl.bytes)throw Error('Choose a PDF first');const doc=await PDFLib.PDFDocument.load(fl.bytes);const form=doc.getForm();const fields=form.getFields();if(!fields.length)throw Error('This PDF has no form fields to flatten');form.flatten();download(await doc.save(),base(fl.file.name)+'-flattened.pdf');$('flMsg').textContent='Done — '+fields.length+' field(s) flattened.';}catch(e){$('flMsg').textContent=friendly(e);}};
 </script></body></html>

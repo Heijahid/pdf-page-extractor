@@ -60,3 +60,36 @@ def test_large_many_pages(tmp_path):
     out2=tmp_path/"remove.pdf"
     pages=extract(str(src),str(out2),"1-999",exclude=True)
     assert pages==[1000] and len(PdfReader(str(out2)).pages)==1
+
+from pdf_extract import merge, split, rotate, reorder, parse_ranges, crop, extract_text, set_metadata, images_to_pdf
+def _make(tmp_path,name,n,w=200,h=300):
+    from pypdf import PdfWriter
+    p=tmp_path/name; wr=PdfWriter()
+    for _ in range(n): wr.add_blank_page(w,h)
+    with open(p,"wb") as f: wr.write(f)
+    return str(p)
+def test_parse_ranges(): assert parse_ranges("1-3; 4-6; 7-",8)==[[1,2,3],[4,5,6],[7,8]]
+def test_merge_split_rotate_reorder(tmp_path):
+    pytest.importorskip("pypdf"); from pypdf import PdfReader
+    a=_make(tmp_path,"a.pdf",3); b=_make(tmp_path,"b.pdf",2)
+    out=str(tmp_path/"m.pdf"); assert merge([a,b],out)==5 and len(PdfReader(out).pages)==5
+    parts=split(out,str(tmp_path/"parts"),"1-2;3-5"); assert [len(PdfReader(p).pages) for p in parts]==[2,3]
+    each=split(a,str(tmp_path/"each")); assert len(each)==3
+    r=str(tmp_path/"r.pdf"); rotate(a,r,90,"2")
+    assert [int(p.rotation) for p in PdfReader(r).pages]==[0,90,0]
+    o=str(tmp_path/"o.pdf"); assert reorder(a,o,"3,1")==[3,1] and len(PdfReader(o).pages)==2
+def test_crop_metadata_text(tmp_path):
+    pytest.importorskip("pypdf"); from pypdf import PdfReader
+    a=_make(tmp_path,"a.pdf",2)
+    c=str(tmp_path/"c.pdf"); crop(a,c,(10,10,20,20))
+    box=PdfReader(c).pages[0].mediabox; assert float(box.width)==180 and float(box.height)==260
+    m=str(tmp_path/"md.pdf"); set_metadata(a,m,title="T",author="A")
+    md=PdfReader(m).metadata; assert md.title=="T" and md.author=="A"
+    assert "--- Page 1 ---" in extract_text(a)
+def test_images_to_pdf(tmp_path):
+    pytest.importorskip("PIL"); pytest.importorskip("pypdf")
+    from PIL import Image; from pypdf import PdfReader
+    paths=[]
+    for i in range(2):
+        p=tmp_path/f"i{i}.png"; Image.new("RGB",(50,40),"white").save(p); paths.append(str(p))
+    out=str(tmp_path/"imgs.pdf"); assert images_to_pdf(paths,out)==2 and len(PdfReader(out).pages)==2
