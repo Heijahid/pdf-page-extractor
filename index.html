@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF Page Extractor</title>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;background:#0f1b2d;color:#f5efe0}h1{color:#ff8c42}.card{background:#16283f;padding:24px;border-radius:12px}input{width:100%;padding:10px;margin:8px 0 16px;border-radius:8px;border:1px solid #355;box-sizing:border-box}button{background:#ff8c42;border:0;padding:12px 20px;border-radius:8px;font-weight:700;cursor:pointer}#msg{margin-top:14px;color:#7ee0e8}</style></head>
+<body><h1>📄 PDF Page Extractor</h1><p>Upload a PDF, type the pages you want — e.g. <code>1,3,5-8</code> — and download a new PDF with only those pages. Everything runs in your browser; your file never leaves your device.</p>
+<div class="card"><label>PDF file<input type="file" id="file" accept="application/pdf"></label>
+<div id="info"></div>
+<label>Pages (1-based, ranges allowed)<input id="pages" placeholder="1,3,5-8"></label>
+<label>Output filename<input id="out" value="extracted.pdf"></label>
+<button id="go">Extract &amp; Download</button><div id="msg"></div></div>
+<script>
+let bytes=null,total=0;
+const $=id=>document.getElementById(id);
+function parsePages(spec,total){const pages=[];for(let part of spec.replace(/\s/g,'').split(',')){if(!part)continue;if(part.includes('-')){let[a,b]=part.split('-');let s=a?+a:1,e=b?+b:total;if(s>e)throw Error('Invalid range '+part);for(let i=s;i<=e;i++)pages.push(i);}else pages.push(+part);}if(!pages.length)throw Error('No pages specified');let bad=pages.filter(p=>!Number.isInteger(p)||p<1||p>total);if(bad.length)throw Error('Page(s) out of range 1-'+total+': '+bad.join(','));return pages;}
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;bytes=await f.arrayBuffer();try{const doc=await PDFLib.PDFDocument.load(bytes);total=doc.getPageCount();$('info').textContent=f.name+' — '+total+' pages';$('out').value=f.name.replace(/\.pdf$/i,'')+'-extracted.pdf';}catch(err){$('msg').textContent='Could not read PDF: '+err.message;}};
+$('go').onclick=async()=>{try{if(!bytes)throw Error('Choose a PDF first');const pages=parsePages($('pages').value,total);const src=await PDFLib.PDFDocument.load(bytes);const out=await PDFLib.PDFDocument.create();const copied=await out.copyPages(src,pages.map(p=>p-1));copied.forEach(p=>out.addPage(p));const data=await out.save();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/pdf'}));a.download=$('out').value||'extracted.pdf';a.click();$('msg').textContent='Done — '+pages.length+' page(s): '+pages.join(', ');}catch(err){$('msg').textContent=err.message;}};
+</script></body></html>
